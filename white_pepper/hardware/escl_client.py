@@ -385,29 +385,34 @@ def decode_and_clip_escl_payload(
             )
 
             if is_sub_region_pdf:
-                clip_x0: float = max(
+                clip_left_points: float = max(
                     0.0,
                     min(page_width_points - 1.0, resolved_region.offset_x_points),
                 )
-                clip_y0: float = max(
+                clip_top_points: float = max(
                     0.0,
                     min(page_height_points - 1.0, resolved_region.offset_y_points),
                 )
-                clip_x1: float = max(
-                    clip_x0 + 1.0,
+                clip_right_points: float = max(
+                    clip_left_points + 1.0,
                     min(
                         page_width_points,
                         resolved_region.offset_x_points + resolved_region.width_points,
                     ),
                 )
-                clip_y1: float = max(
-                    clip_y0 + 1.0,
+                clip_bottom_points: float = max(
+                    clip_top_points + 1.0,
                     min(
                         page_height_points,
                         resolved_region.offset_y_points + resolved_region.height_points,
                     ),
                 )
-                clip_rectangle = fitz.Rect(clip_x0, clip_y0, clip_x1, clip_y1)  # type: ignore[attr-defined]
+                clip_rectangle = fitz.Rect(
+                    clip_left_points,
+                    clip_top_points,
+                    clip_right_points,
+                    clip_bottom_points,
+                )  # type: ignore[attr-defined]
                 exceeds_requested_box = True
 
             if not exceeds_requested_box:
@@ -743,9 +748,14 @@ class EsclClient:
             intent_type.strip().lower(),
             intent_type if intent_type in ("Document", "Photo", "TextAndGraphic", "Preview") else "Document",
         )
-        escl_color_token: str = ESCL_COLOR_MODE_MAPPING.get(
-            color_mode.strip().lower(),
-            "RGB24",
+        normalized_color_request: str = color_mode.strip().lower()
+        escl_color_token: str = (
+            "Grayscale8"
+            if normalized_color_request == "bw"
+            else ESCL_COLOR_MODE_MAPPING.get(
+                normalized_color_request,
+                "RGB24",
+            )
         )
 
         clamped_brightness: int = max(-100, min(100, brightness))
