@@ -55,7 +55,8 @@ pip install -r requirements.txt
 * 📏 **14 Standard Paper Presets & Custom Geometry:** Accurate optical millimeter and inch calibrations for `full`, `a4`, `letter`, `legal`, `a5`, `a6`, `b5`, `executive`, `statement`, `photo-4x6`, `photo-5x7`, `index-3x5`, `id-card`, `receipt-half`, and `custom` platen bounds.
 * 💳 **Automated ID-1 Card Extraction:** Automatically identifies cards placed on the optical platen, isolates edges, straightens skew, crops with customizable corner radii (`3.18 mm` default), and composites onto solid backgrounds.
 * 📖 **Continuous Booklet Spread Segmentation:** Loop acquisition with countdown audio cues, splitting continuous book spreads into ordered single pages (LTR or RTL) with RapidOCR upright orientation correction.
-* 📑 **2-Pass US Legal Platen Stitcher:** Solves the physical platen limitation of standard flatbed scanners by capturing overlapping halves and performing feature-based image stitching into a unified `8.50" × 14.00"` legal PDF.
+* 📑 **2-Pass Multi-Format Legal Platen Stitcher:** Solves the physical platen limitation of standard flatbed scanners by capturing overlapping Letter-clamped halves and performing multi-strip Normalized Cross-Correlation (NCC) across dynamic `4.5"–10.8"` overlap ranges with optimal whitespace seam selection, supporting both Philippine Folio (`8.50" × 13.00"`) and US Legal (`8.50" × 14.00"`).
+* 🖨️ **Robust eSCL Transport Compatibility:** Transparent bi-level Black & White (`bw`) support over network eSCL scanners by negotiating `Grayscale8` on hardware transport and executing local tone adjustments and Otsu thresholding into clean 1-bit output, avoiding hardware `HTTP 409 Conflict` errors.
 * 📑 **Virtual-Paper PDF Layout Engine:** Direct PDF compilation supporting multiple fit modes (`contain`, `fill`, `stretch`, `original`), custom margin geometry, JPEG compression tuning, and metadata injection.
 
 ---
