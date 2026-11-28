@@ -500,6 +500,14 @@ def decode_and_clip_escl_payload(
     return decoded_bgr
 
 
+class ScannerBusyError(RuntimeError):
+    """
+    Exception raised when the remote scanner or printer device is currently busy.
+    """
+
+    pass
+
+
 class EsclClient:
     """
     HTTP client for Apple AirScan / Mopria eSCL network flatbed scanners.
@@ -510,10 +518,13 @@ class EsclClient:
         IPv4 address or hostname of the target eSCL scanner.
     port_number : int
         TCP port serving the ``/eSCL`` endpoint.
+    active_job_url : Optional[str]
+        HTTP URL of an in-flight scan job, or ``None`` when idle.
     """
 
     host_address: str
     port_number: int
+    active_job_url: Optional[str]
 
     def __init__(
         self,
@@ -536,6 +547,7 @@ class EsclClient:
         """
         self.host_address = host_address
         self.port_number = port_number
+        self.active_job_url = None
 
     @property
     def base_url(self) -> str:
@@ -633,6 +645,69 @@ class EsclClient:
             raise ConnectionError(
                 f"Failed to query eSCL capabilities: {error_message}"
             ) from error_message
+
+    def cancel_job(self, job_url: Optional[str] = None) -> bool:
+        """
+        Abort and delete an active or pending eSCL scan job on the hardware.
+
+        Parameters
+        ----------
+        job_url : Optional[str], optional
+            Target job URL to abort, by default ``None`` (uses ``self.active_job_url``).
+
+        Returns
+        -------
+        bool
+            ``True`` if successfully canceled or already finished, ``False`` on network failure.
+        """
+        target_job_url: Optional[str] = job_url if job_url is not None else self.active_job_url
+        if target_job_url is None:
+            return False
+
+        delete_request: urllib.request.Request = urllib.request.Request(
+            target_job_url,
+            method="DELETE",
+        )
+        try:
+            with urllib.request.urlopen(delete_request, timeout=3.0) as delete_response:
+                return int(delete_response.status) in (200, 204, 404)
+        except urllib.error.HTTPError as delete_error:
+            return int(delete_error.code) in (200, 204, 404)
+        except Exception:
+            return False
+        finally:
+            if target_job_url == self.active_job_url:
+                self.active_job_url = None
+
+    def abort_all_jobs(self) -> list[str]:
+        """
+        Query ``/ScannerStatus`` and cancel all active and pending scan jobs on the hardware.
+
+        Returns
+        -------
+        list[str]
+            List of canceled job URLs.
+        """
+        status_url: str = f"{self.base_url}/ScannerStatus"
+        canceled_jobs: list[str] = []
+        try:
+            with urllib.request.urlopen(status_url, timeout=3.0) as status_response:
+                status_xml: str = status_response.read().decode("utf-8", errors="ignore")
+                job_matches: list[str] = re.findall(r"<pwg:JobUri>(.*?)</pwg:JobUri>", status_xml)
+                for job_path in job_matches:
+                    clean_path: str = job_path.strip()
+                    if not clean_path:
+                        continue
+                    full_job_url: str = (
+                        clean_path
+                        if clean_path.startswith("http")
+                        else f"http://{self.host_address}:{self.port_number}{clean_path}"
+                    )
+                    if self.cancel_job(job_url=full_job_url):
+                        canceled_jobs.append(full_job_url)
+        except Exception:
+            pass
+        return canceled_jobs
 
     def scan(
         self,
@@ -815,6 +890,10 @@ class EsclClient:
                     )
                     time.sleep(2.5)
                     continue
+                if http_error.code == 503:
+                    raise ScannerBusyError(
+                        "Printer is currently busy. Please wait until the printer finishes printing, then try again."
+                    ) from http_error
                 raise
 
         if not location_header:
@@ -824,6 +903,7 @@ class EsclClient:
         if not job_url.startswith("http"):
             job_url = f"http://{self.host_address}:{self.port_number}{location_header}"
 
+        self.active_job_url = job_url
         document_url: str = f"{job_url}/NextDocument"
         timeout_limit_seconds: int = 240 if resolution_dpi > 300 else 60
         document_request: urllib.request.Request = urllib.request.Request(document_url)
@@ -832,26 +912,32 @@ class EsclClient:
         content_type: str = ""
         start_timestamp: float = time.time()
 
-        while time.time() - start_timestamp < float(timeout_limit_seconds):
-            try:
-                with urllib.request.urlopen(
-                    document_request,
-                    timeout=float(timeout_limit_seconds),
-                ) as document_response:
-                    document_data = document_response.read()
-                    content_type = str(document_response.headers.get("Content-Type", ""))
-                    break
-            except urllib.error.HTTPError as http_error:
-                if http_error.code in (404, 503):
+        try:
+            while time.time() - start_timestamp < float(timeout_limit_seconds):
+                try:
+                    with urllib.request.urlopen(
+                        document_request,
+                        timeout=float(timeout_limit_seconds),
+                    ) as document_response:
+                        document_data = document_response.read()
+                        content_type = str(document_response.headers.get("Content-Type", ""))
+                        break
+                except urllib.error.HTTPError as http_error:
+                    if http_error.code in (404, 503):
+                        time.sleep(1.5)
+                        continue
+                    raise
+                except Exception:
                     time.sleep(1.5)
                     continue
-                raise
-            except Exception:
-                time.sleep(1.5)
-                continue
 
-        if not document_data:
-            raise TimeoutError(f"Timed out waiting for scan payload from {document_url}")
+            if not document_data:
+                raise TimeoutError(f"Timed out waiting for scan payload from {document_url}")
+        except (KeyboardInterrupt, SystemExit, TimeoutError):
+            self.cancel_job(job_url=job_url)
+            raise
+        finally:
+            self.active_job_url = None
 
         clipped_bgr_image: np.ndarray = decode_and_clip_escl_payload(
             document_data=document_data,

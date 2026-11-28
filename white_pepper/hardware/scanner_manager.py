@@ -23,6 +23,7 @@ from white_pepper.hardware.escl_client import (
     DEFAULT_ESCL_IP,
     DEFAULT_ESCL_PORT,
     EsclClient,
+    ScannerBusyError,
 )
 from white_pepper.hardware.powershell_bridge import execute_powershell_wia_scan
 from white_pepper.hardware.wia_client import WiaClient
@@ -253,6 +254,8 @@ class ScannerManager:
                         resolved_region=resolved_region,
                     )
                     return saved_escl_path
+                except ScannerBusyError:
+                    raise
                 except Exception as escl_error:
                     if backend_choice == "escl":
                         raise

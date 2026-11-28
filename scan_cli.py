@@ -63,6 +63,7 @@ from white_pepper.config import (
 from white_pepper.hardware.escl_client import (
     DEFAULT_ESCL_IP,
     DEFAULT_ESCL_PORT,
+    ScannerBusyError,
     apply_post_scan_adjustments_and_save,
 )
 from white_pepper.hardware.scanner_manager import ScannerManager
@@ -579,6 +580,13 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default=False,
         help="Emit structured JSON events on stdout for frontend UI integration.",
     )
+
+    abort_parser: argparse.ArgumentParser = subparsers.add_parser(
+        "abort",
+        aliases=["cancel"],
+        help="Abort and cancel active or pending eSCL hardware scan jobs.",
+    )
+    _attach_shared_connection_flags(abort_parser, use_suppress_defaults=True)
 
     return parser
 
@@ -1264,6 +1272,37 @@ def handle_legal_stitch_command(
             print(f"[Error] Legal two-pass stitching failed: {acquisition_error}", file=sys.stderr)
 
 
+def handle_abort_command(
+    scanner_manager: ScannerManager,
+    arguments: argparse.Namespace,
+) -> None:
+    """
+    Cancel all active and pending scan jobs on the wireless eSCL scanner.
+
+    Parameters
+    ----------
+    scanner_manager : ScannerManager
+        Initialized scanner hardware controller.
+    arguments : argparse.Namespace
+        Parsed CLI arguments.
+
+    Returns
+    -------
+    None
+    """
+    print(
+        f"Aborting active scan jobs on {scanner_manager.escl_client.host_address}:"
+        f"{scanner_manager.escl_client.port_number}..."
+    )
+    canceled_jobs: list[str] = scanner_manager.escl_client.abort_all_jobs()
+    if canceled_jobs:
+        print(f"[Success] Aborted {len(canceled_jobs)} active scan job(s):")
+        for job_url in canceled_jobs:
+            print(f"  - {job_url}")
+    else:
+        print("[Notice] No active scan jobs found on scanner hardware.")
+
+
 def main() -> None:
     """
     Main CLI entry point for ``scan_cli``.
@@ -1291,14 +1330,26 @@ def main() -> None:
         escl_port=int(arguments.escl_port),
     )
 
-    if arguments.command == "flatbed":
-        handle_flatbed_command(scanner_manager, arguments)
-    elif arguments.command == "card":
-        handle_card_command(scanner_manager, arguments)
-    elif arguments.command == "booklet":
-        handle_booklet_command(scanner_manager, arguments)
-    elif arguments.command == "legal-stitch":
-        handle_legal_stitch_command(scanner_manager, arguments)
+    try:
+        if arguments.command == "flatbed":
+            handle_flatbed_command(scanner_manager, arguments)
+        elif arguments.command == "card":
+            handle_card_command(scanner_manager, arguments)
+        elif arguments.command == "booklet":
+            handle_booklet_command(scanner_manager, arguments)
+        elif arguments.command == "legal-stitch":
+            handle_legal_stitch_command(scanner_manager, arguments)
+        elif arguments.command in ("abort", "cancel"):
+            handle_abort_command(scanner_manager, arguments)
+    except ScannerBusyError as busy_error:
+        if bool(getattr(arguments, "enable_ipc_mode", False)):
+            busy_payload: str = json.dumps(
+                {"event": "printer_busy", "message": "Printer is currently busy"}
+            )
+            print(busy_payload, flush=True)
+        else:
+            print(f"[Busy] {busy_error}", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":
