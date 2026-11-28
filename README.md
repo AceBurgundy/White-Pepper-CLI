@@ -6,7 +6,7 @@ Built in pure Python (`>= 3.11`) with zero GUI dependencies, **White-Pepper-CLI*
 
 * **Homepage & Interactive Documentation**: [https://aceburgundy.github.io/White-Pepper-CLI/](https://aceburgundy.github.io/White-Pepper-CLI/)
 * **Flutter Desktop Application Repository**: [https://github.com/AceBurgundy/White-Pepper](https://github.com/AceBurgundy/White-Pepper)
-* **Latest GitHub Release (`v1.3.0`)**: [https://github.com/AceBurgundy/White-Pepper-CLI/releases/tag/v1.3.0](https://github.com/AceBurgundy/White-Pepper-CLI/releases/tag/v1.3.0)
+* **Latest GitHub Release (`v1.4.0`)**: [https://github.com/AceBurgundy/White-Pepper-CLI/releases/tag/v1.4.0](https://github.com/AceBurgundy/White-Pepper-CLI/releases/tag/v1.4.0)
 
 ---
 
@@ -22,7 +22,7 @@ Before running, ensure your environment meets the minimum version constraints:
 
 Download the pre-compiled installer containing command wrappers and dependencies:
 
-1. Download [`WhitePepper-CLI-Setup-v1.3.0.exe`](https://github.com/AceBurgundy/White-Pepper-CLI/releases/download/v1.3.0/WhitePepper-CLI-Setup-v1.3.0.exe).
+1. Download [`WhitePepper-CLI-Setup-v1.4.0.exe`](https://github.com/AceBurgundy/White-Pepper-CLI/releases/download/v1.4.0/WhitePepper-CLI-Setup-v1.4.0.exe).
 2. Follow the setup wizard to install the CLI engine and add `bin/` command launchers (`scan-cli`, `process-cli`, `diagnostics-cli`, `scan-legal`) directly to your system `PATH`.
 3. Open any terminal and execute commands directly:
    ```cmd
@@ -139,6 +139,9 @@ python scan_cli.py booklet --paper-size a4 --resolution 300 --interval 8 --max-s
 
 # Direct ID-1 card acquisition with white background
 python scan_cli.py card --resolution 600 --corner-radius-millimeters 3.18 --background white --no-prompt
+
+# Immediately abort and cancel in-flight hardware scan jobs on wireless eSCL scanner
+python scan_cli.py abort --ip 192.168.1.150 --port 8080
 ```
 
 ---

@@ -2,7 +2,7 @@
 ; Author: AceBurgundy <Samadriansabalo99@gmail.com>
 
 #define MyAppName "White Pepper CLI Engine"
-#define MyAppVersion "1.3.0"
+#define MyAppVersion "1.4.0"
 #define MyAppPublisher "AceBurgundy"
 #define MyAppURL "https://github.com/AceBurgundy/white_pepper_scripts"
 #define MyAppExeName "scan-cli.cmd"
